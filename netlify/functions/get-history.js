@@ -45,20 +45,49 @@ async function fetchAllSignedTransactions(client, originalTransactionId) {
   const signed = [];
   let revision = null;
 
-  for (let page = 0; page < 50; page++) {
-    // ✅ revision MUST be inside request object
+  for (let page = 0; page < 10; page++) {
     const request = revision ? { revision } : {};
 
-    const resp = await client.getTransactionHistory(
+    console.log("[DEBUG] History call START", {
+      page,
       originalTransactionId,
+      revision,
       request,
-    );
+    });
+
+    let resp;
+    try {
+      resp = await client.getTransactionHistory(originalTransactionId, request);
+    } catch (err) {
+      console.error("[DEBUG] History call FAILED", {
+        page,
+        message: err?.message,
+        httpStatusCode: err?.httpStatusCode,
+        apiError: err?.apiError,
+        errorMessage: err?.errorMessage,
+        full: err,
+      });
+      throw err; // rethrow to outer catch
+    }
+
+    console.log("[DEBUG] History call RESPONSE", {
+      page,
+      hasResp: !!resp,
+      hasMore: resp?.hasMore,
+      revisionFromResp: resp?.revision,
+      signedCount: resp?.signedTransactions?.length,
+      respKeys: resp ? Object.keys(resp) : null,
+    });
 
     if (Array.isArray(resp?.signedTransactions)) {
       signed.push(...resp.signedTransactions);
     }
 
-    if (!resp?.hasMore || !resp?.revision) break;
+    if (!resp?.hasMore || !resp?.revision) {
+      console.log("[DEBUG] Pagination END", { page });
+      break;
+    }
+
     revision = resp.revision;
   }
 
