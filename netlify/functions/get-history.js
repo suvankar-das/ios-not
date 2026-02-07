@@ -41,18 +41,17 @@ function makeClient(isProd) {
  * The Apple library supports revision/hasMore paging.
  * We keep it defensive because library versions vary.
  */
-async function fetchAllSignedTransactions(client, transactionId) {
+async function fetchAllSignedTransactions(client, originalTransactionId) {
   const signed = [];
   let revision = null;
 
-  // 🚨 request MUST be a non-null object
-  const request = {};
-
   for (let page = 0; page < 50; page++) {
+    // ✅ revision MUST be inside request object
+    const request = revision ? { revision } : {};
+
     const resp = await client.getTransactionHistory(
-      transactionId,
+      originalTransactionId,
       request,
-      revision,
     );
 
     if (Array.isArray(resp?.signedTransactions)) {
