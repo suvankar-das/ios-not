@@ -41,26 +41,23 @@ function makeClient(isProd) {
  * The Apple library supports revision/hasMore paging.
  * We keep it defensive because library versions vary.
  */
-async function fetchAllSignedTransactions(client, transactionIdOrOtid) {
+async function fetchAllSignedTransactions(client, transactionId) {
   const signed = [];
   let revision = null;
 
-  // request object MUST be an object (never undefined)
-  // You can add filters later (startDate/endDate/productType/etc).
-  const request = {
-    // sort: "ASCENDING",  // optional (depends on library enums)
-  };
+  // 🚨 request MUST be a non-null object
+  const request = {};
 
   for (let page = 0; page < 50; page++) {
-    // ✅ Correct param order: (transactionId, request, revision)
     const resp = await client.getTransactionHistory(
-      transactionIdOrOtid,
+      transactionId,
       request,
       revision,
     );
 
-    const list = resp?.signedTransactions || [];
-    if (Array.isArray(list) && list.length) signed.push(...list);
+    if (Array.isArray(resp?.signedTransactions)) {
+      signed.push(...resp.signedTransactions);
+    }
 
     if (!resp?.hasMore || !resp?.revision) break;
     revision = resp.revision;
@@ -106,7 +103,14 @@ export async function handler(event) {
       }),
     };
   } catch (e) {
-    console.error("GET_HISTORY_FAILED", e);
+    console.error("GET_HISTORY_FAILED", {
+      message: e?.message,
+      httpStatusCode: e?.httpStatusCode,
+      apiError: e?.apiError,
+      errorMessage: e?.errorMessage,
+      full: e,
+    });
+
     return {
       statusCode: 500,
       body: JSON.stringify({ ok: false, error: e?.message || String(e) }),
